@@ -1,0 +1,110 @@
+{
+  "fetched_at": "2026-12-06T06:03:02+00:00",
+  "source_url": "https://sources.wujb1976.workers.dev/txt/youhun.txt",
+  "group_count": 25,
+  "channel_count": 7472,
+  "duplicate_url_count": 266,
+  "invalid_line_count": 19,
+  "groups": [
+    {
+      "name": "更新时间",
+      "count": 204
+    },
+    {
+      "name": "💓专享源🅰️",
+      "count": 160
+    },
+    {
+      "name": "💓专享源🅱️",
+      "count": 42
+    },
+    {
+      "name": "💓专享央视",
+      "count": 1661
+    },
+    {
+      "name": "💓专享卫视",
+      "count": 1737
+    },
+    {
+      "name": "💓港澳台📶",
+      "count": 67
+    },
+    {
+      "name": "💓台湾台📶",
+      "count": 147
+    },
+    {
+      "name": "💓咪咕直播",
+      "count": 5
+    },
+    {
+      "name": "⚽️SPORTS",
+      "count": 11
+    },
+    {
+      "name": "体育综合",
+      "count": 84
+    },
+    {
+      "name": "🎞️电影点播",
+      "count": 269
+    },
+    {
+      "name": "💓电视剧🔁",
+      "count": 249
+    },
+    {
+      "name": "💓优质个源",
+      "count": 47
+    },
+    {
+      "name": "💓儿童专享",
+      "count": 147
+    },
+    {
+      "name": "🍹定制台☕️",
+      "count": 8
+    },
+    {
+      "name": "💓英语频道",
+      "count": 41
+    },
+    {
+      "name": "💓4K(Test)",
+      "count": 7
+    },
+    {
+      "name": "💓4K(Auto)",
+      "count": 77
+    },
+    {
+      "name": "☘️湖南频道",
+      "count": 410
+    },
+    {
+      "name": "☘️湖北频道",
+      "count": 185
+    },
+    {
+      "name": "☘️广东频道",
+      "count": 650
+    },
+    {
+      "name": "☘️浙江频道",
+      "count": 482
+    },
+    {
+      "name": "☘️山东频道",
+      "count": 151
+    },
+    {
+      "name": "上海频道",
+      "count": 267
+    },
+    {
+      "name": "体育频道",
+      "count": 364
+    }
+  ]
+}
