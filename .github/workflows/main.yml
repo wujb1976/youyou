@@ -29,7 +29,7 @@ jobs:
 
       - name: Fetch and generate
         env:
-          SOURCE_URL: ${{ vars.SOURCE_URL || 'https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt' }}
+          SOURCE_URL: ${{ vars.SOURCE_URL || 'https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt''https://sources.wujb1976.workers.dev/txt/all.txt' }}
         run: |
           python - <<'PYEOF'
           import json, os, ssl, time
