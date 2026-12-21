@@ -29,8 +29,12 @@ jobs:
 
       - name: Fetch and generate
         env:
-          SOURCE_URL: ${{ vars.SOURCE_URL || 'https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt'}}
-                                              
+          # 主源：保留原有 vars.SOURCE_URL 覆盖能力
+          SOURCE_URL: ${{ vars.SOURCE_URL || 'https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt' }}
+          # 新增的两个源：一行一个，以 # 开头的行会被忽略
+          EXTRA_SOURCE_URLS: |
+            https://sources.wujb1976.workers.dev/txt/zbds_ipv4.txt
+            https://sources.wujb1976.workers.dev/txt/youhun.txt
         run: |
           python - <<'PYEOF'
           import json, os, ssl, time
@@ -38,7 +42,20 @@ jobs:
           from pathlib import Path
           from urllib import request
 
-          URL = os.environ.get("SOURCE_URL", "https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt")
+          DEFAULT_URL = "https://sources.wujb1976.workers.dev/txt/hotel_tvn.txt"
+          PRIMARY_URL = (os.environ.get("SOURCE_URL") or DEFAULT_URL).strip()
+          EXTRA_URLS = [
+              u.strip()
+              for u in os.environ.get("EXTRA_SOURCE_URLS", "").splitlines()
+              if u.strip() and not u.strip().startswith("#")
+          ]
+          URLS = []
+          for u in [PRIMARY_URL] + EXTRA_URLS:
+              if u and u not in URLS:
+                  URLS.append(u)
+          if not URLS:
+              raise SystemExit("ERROR: no source url configured")
+
           UAS = [
               "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
               "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
@@ -54,15 +71,15 @@ jobs:
                       pass
               return raw.decode("utf-8", "replace")
 
-          def fetch():
+          def fetch(src):
               last = None
               for ua in UAS:
                   for i in range(3):
-                      req = request.Request(URL, headers={
+                      req = request.Request(src, headers={
                           "User-Agent": ua,
                           "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
                           "Accept-Language": "zh-CN,zh;q=0.9",
-                          "Referer": URL.rsplit("/", 1)[0] + "/",
+                          "Referer": src.rsplit("/", 1)[0] + "/",
                       })
                       try:
                           with request.urlopen(req, timeout=30, context=ssl.create_default_context()) as r:
@@ -72,39 +89,66 @@ jobs:
                           time.sleep(2 * (i + 1))
               raise last
 
-          text = fetch()
           groups = []
-          current = None
+          group_index = {}
           seen = set()
           urls = set()
           invalid = 0
           raw_count = 0
-          for line in text.splitlines():
-              line = line.strip()
-              if not line:
+          raw_parts = []
+          source_status = []
+
+          for src in URLS:
+              try:
+                  text = fetch(src)
+              except Exception as e:
+                  print("[WARN] fetch failed:", src, repr(e))
+                  source_status.append({"source_url": src, "status": "failed", "error": str(e)})
                   continue
-              if line.endswith("#genre#"):
-                  name = line[:-7].strip().rstrip(",").strip() or "未命名分组"
-                  current = {"name": name, "channels": []}
-                  groups.append(current)
-                  continue
-              if current is None:
-                  current = {"name": "未分组", "channels": []}
-                  groups.append(current)
-              if "," not in line:
-                  invalid += 1
-                  continue
-              name, url = (p.strip() for p in line.split(",", 1))
-              if not url.lower().startswith(("http://", "https://")):
-                  invalid += 1
-                  continue
-              raw_count += 1
-              urls.add(url)
-              key = (current["name"], name, url)
-              if key in seen:
-                  continue
-              seen.add(key)
-              current["channels"].append({"name": name, "url": url})
+
+              raw_parts.append("### %s\n%s" % (src, text))
+              before = sum(len(g["channels"]) for g in groups)
+              current = None
+              for line in text.splitlines():
+                  line = line.strip()
+                  if not line:
+                      continue
+                  if line.endswith("#genre#"):
+                      name = line[:-7].strip().rstrip(",").strip() or "未命名分组"
+                      if name in group_index:
+                          current = group_index[name]
+                      else:
+                          current = {"name": name, "channels": []}
+                          group_index[name] = current
+                          groups.append(current)
+                      continue
+                  if current is None:
+                      if "未分组" not in group_index:
+                          group_index["未分组"] = {"name": "未分组", "channels": []}
+                          groups.append(group_index["未分组"])
+                      current = group_index["未分组"]
+                  if "," not in line:
+                      invalid += 1
+                      continue
+                  name, url = (p.strip() for p in line.split(",", 1))
+                  if not url.lower().startswith(("http://", "https://")):
+                      invalid += 1
+                      continue
+                  raw_count += 1
+                  urls.add(url)
+                  key = (current["name"], name, url)
+                  if key in seen:
+                      continue
+                  seen.add(key)
+                  current["channels"].append({"name": name, "url": url})
+
+              after = sum(len(g["channels"]) for g in groups)
+              source_status.append({
+                  "source_url": src,
+                  "status": "ok",
+                  "new_channels": after - before,
+              })
+              print("[OK] fetched", src, "->", after - before, "new channels")
 
           count = sum(len(g["channels"]) for g in groups)
           if count == 0:
@@ -112,7 +156,7 @@ jobs:
 
           out = Path(os.environ.get("OUTPUT_DIR", "output"))
           out.mkdir(exist_ok=True)
-          (out / "source_raw.txt").write_text(text, encoding="utf-8")
+          (out / "source_raw.txt").write_text("\n\n".join(raw_parts) + "\n", encoding="utf-8")
           m3u = ["#EXTM3U"]
           for g in groups:
               for c in g["channels"]:
@@ -123,7 +167,9 @@ jobs:
           (out / "live.m3u").write_text("\n".join(m3u) + "\n", encoding="utf-8")
           stats = {
               "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "source_url": URL,
+              "source_url": URLS[0],
+              "source_urls": URLS,
+              "source_status": source_status,
               "group_count": len(groups),
               "channel_count": count,
               "duplicate_url_count": raw_count - len(urls),
